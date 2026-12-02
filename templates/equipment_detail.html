@@ -26,7 +26,7 @@
             <form method="POST" action="/equipment/{{ equip.id }}/log">
                 <div class="field-group">
                     <label>Service Type</label>
-                    <select name="service_type" id="service_type_select" required onchange="toggleCustomService(this)">
+                    <select name="service_type" id="service_type_select" required onchange="toggleCustomService(this); togglePartFields(this);">
                         <option value="">— Select Service —</option>
                         <option>Engine Oil</option>
                         <option>Hydraulic Oil</option>
@@ -43,6 +43,36 @@
                     <div class="new-field-input" id="custom_service_wrap">
                         <input type="text" name="custom_service_type" placeholder="Enter service type">
                     </div>
+                </div>
+                <div class="field-group collapsible" id="part_info_wrap">
+                    <label>Filter Brand</label>
+                    <select name="part_brand" id="part_brand_select" onchange="toggleCustomBrand(this)">
+                        <option value="">— Select Brand —</option>
+                        <option>Fleetguard</option>
+                        <option>Wix</option>
+                        <option>Manufacturer (OEM)</option>
+                        <option>Baldwin</option>
+                        <option value="__custom__">Other — specify</option>
+                    </select>
+                    <div class="new-field-input" id="custom_brand_wrap">
+                        <input type="text" name="custom_part_brand" placeholder="Enter brand name">
+                    </div>
+                    <label style="margin-top:10px;">Part Number</label>
+                    <input type="text" name="part_number" id="part_number_input" placeholder="e.g. LF14000NN">
+                </div>
+                <div class="field-group collapsible" id="belt_info_wrap">
+                    <label>Belt Type</label>
+                    <select name="belt_type" id="belt_type_select" onchange="toggleBeltCustomName(this)">
+                        <option value="">— Select Belt —</option>
+                        <option>Fan</option>
+                        <option>A/C</option>
+                        <option>Other</option>
+                    </select>
+                    <div class="new-field-input" id="belt_custom_name_wrap">
+                        <input type="text" name="belt_custom_name" placeholder="Name this belt, e.g. Rock Beater Drive">
+                    </div>
+                    <label style="margin-top:10px;">Belt Number</label>
+                    <input type="text" name="belt_number" id="belt_number_input" placeholder="e.g. 3L-450">
                 </div>
                 <div class="field-group">
                     <label>Hours (at time of service)</label>
@@ -67,7 +97,7 @@
             <div class="entry-row">
                 <div class="entry-info">
                     <div class="entry-type">{{ m.service_type }}</div>
-                    <div class="entry-date">{{ m.date }}{% if m.hours %} · {{ m.hours }} hrs{% endif %}{% if m.notes %} · {{ m.notes }}{% endif %}</div>
+                    <div class="entry-date">{{ m.date }}{% if m.hours %} · {{ m.hours }} hrs{% endif %}{% if m.part_brand %} · {{ m.part_brand }}{% endif %}{% if m.belt_type %} · {{ m.belt_type }}{% if m.belt_type == 'Other' and m.belt_custom_name %} ({{ m.belt_custom_name }}){% endif %}{% endif %}{% if m.part_number %} #{{ m.part_number }}{% endif %}{% if m.notes %} · {{ m.notes }}{% endif %}</div>
                 </div>
                 <div class="entry-actions">
                     <a href="/equipment/{{ equip.id }}/delete-log/{{ m.real_index }}" class="action-link" onclick="confirmDelete(event, this); return false;">🗑️</a>
@@ -100,6 +130,24 @@
         function toggleCustomService(select) {
             const wrap = document.getElementById('custom_service_wrap');
             wrap.classList.toggle('visible', select.value === '__custom__');
+        }
+        function togglePartFields(select) {
+            const partWrap = document.getElementById('part_info_wrap');
+            const beltWrap = document.getElementById('belt_info_wrap');
+            const isBelt = select.value === 'Belt Replacement';
+            const isChosen = select.value !== '' && select.value !== '__custom__';
+            partWrap.classList.toggle('expanded', isChosen && !isBelt);
+            beltWrap.classList.toggle('expanded', isBelt);
+            if (!isBelt) {
+                document.getElementById('belt_type_select').value = '';
+                document.getElementById('belt_custom_name_wrap').classList.remove('visible');
+            }
+        }
+        function toggleBeltCustomName(select) {
+            document.getElementById('belt_custom_name_wrap').classList.toggle('visible', select.value === 'Other');
+        }
+        function toggleCustomBrand(select) {
+            document.getElementById('custom_brand_wrap').classList.toggle('visible', select.value === '__custom__');
         }
     </script>
     <script src="/static/transitions.js"></script>

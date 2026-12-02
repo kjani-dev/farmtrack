@@ -732,3 +732,8 @@ select {
     font-weight: 600;
     cursor: pointer;
 }
+
+#part_info_wrap.expanded,
+#belt_info_wrap.expanded {
+    max-height: 400px;
+}

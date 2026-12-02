@@ -441,12 +441,19 @@ def log_maintenance(equip_id):
     service_type = request.form['service_type']
     if service_type == '__custom__':
         service_type = request.form.get('custom_service_type', '').strip()
+    part_brand = request.form.get('part_brand', '')
+    if part_brand == '__custom__':
+        part_brand = request.form.get('custom_part_brand', '').strip()
     entry = {
         'equipment_id': equip_id,
         'service_type': service_type,
         'hours': request.form.get('hours', ''),
         'date': request.form['date'],
-        'notes': request.form.get('notes', '')
+        'notes': request.form.get('notes', ''),
+        'part_brand': part_brand,
+        'part_number': request.form.get('part_number', '') or request.form.get('belt_number', ''),
+        'belt_type': request.form.get('belt_type', ''),
+        'belt_custom_name': request.form.get('belt_custom_name', '')
     }
     all_maint.append(entry)
     with open(maint_file, 'w') as f:
