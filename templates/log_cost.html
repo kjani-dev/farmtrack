@@ -17,6 +17,11 @@
     <div class="content">
         <div class="form-card">
             <form method="POST">
+                <div class="cost-mode-toggle" style="margin-bottom:16px;">
+                    <button type="button" class="cost-mode-btn active" id="mode_single_btn" onclick="setEntryMode('single')">Single Field</button>
+                    <button type="button" class="cost-mode-btn" id="mode_multi_btn" onclick="setEntryMode('multi')">Multiple Fields</button>
+                </div>
+                <div id="single_field_wrap">
                 <div class="field-group">
                     <label>Field Name</label>
                     <select name="field_name" id="field_select" onchange="toggleNewField(this)" required>
@@ -33,6 +38,17 @@
                 <div class="field-group">
                     <label>Field Size (acres)</label>
                     <input type="number" name="acres" id="acres_input" placeholder="e.g. 320" required>
+                </div>
+                </div>
+                <div class="field-group collapsible" id="batch_fields_wrap">
+                    <label>Select Fields</label>
+                    <div style="max-height:240px;overflow-y:auto;border:1px solid #ccc;border-radius:8px;padding:8px;">
+                        {% for name, acres in existing_fields %}
+                        <label style="display:flex;align-items:center;gap:8px;padding:8px 4px;">
+                            <input type="checkbox" name="batch_fields" value="{{ name }}" style="width:auto;"> {{ name }} ({{ acres }} ac)
+                        </label>
+                        {% endfor %}
+                    </div>
                 </div>
                 <div class="field-group">
                     <label>Crop Type</label>
@@ -156,6 +172,13 @@
         // Save confirmation toast on submit
         document.querySelector('form').addEventListener('submit', function(e) {
             e.preventDefault();
+            if (entryMode === 'multi') {
+                const checked = document.querySelectorAll('input[name="batch_fields"]:checked');
+                if (checked.length === 0) {
+                    document.getElementById('batch_fields_wrap').scrollIntoView({behavior: 'smooth'});
+                    return;
+                }
+            }
             if (costMode === 'peracre') recalcFromPerAcre();
             const form = e.target;
             const btn = form.querySelector('.submit-btn');
@@ -168,6 +191,23 @@
         // COST-PER-ACRE ENTRY MODE — farmers think in $/acre first, not total.
         // Whichever mode is used, the submitted "cost" field always carries the TOTAL dollar amount.
         let costMode = 'total';
+
+        let entryMode = 'single';
+        function setEntryMode(mode) {
+            entryMode = mode;
+            document.getElementById('mode_single_btn').classList.toggle('active', mode === 'single');
+            document.getElementById('mode_multi_btn').classList.toggle('active', mode === 'multi');
+            document.getElementById('single_field_wrap').style.display = mode === 'multi' ? 'none' : 'block';
+            document.getElementById('batch_fields_wrap').classList.toggle('expanded', mode === 'multi');
+            document.getElementById('field_select').required = mode !== 'multi';
+            document.getElementById('acres_input').required = mode !== 'multi';
+            document.getElementById('mode_total_btn').disabled = mode === 'multi';
+            if (mode === 'multi') {
+                setCostMode('peracre');
+            } else {
+                setCostMode('total');
+            }
+        }
 
         function setCostMode(mode) {
             costMode = mode;
@@ -192,6 +232,14 @@
         }
 
         function recalcFromPerAcre() {
+            if (entryMode === 'multi') {
+                const rate = parseFloat(document.getElementById('cost_peracre_input').value) || 0;
+                document.getElementById('cost_input').value = rate ? rate.toFixed(2) : '';
+                document.getElementById('cost_computed_total').textContent = rate
+                    ? `$${rate.toFixed(2)}/ac, applied to each selected field`
+                    : 'Enter a rate per acre to apply to each selected field';
+                return;
+            }
             const acres = parseFloat(document.getElementById('acres_input').value) || 0;
             const rate = parseFloat(document.getElementById('cost_peracre_input').value) || 0;
             const total = acres * rate;

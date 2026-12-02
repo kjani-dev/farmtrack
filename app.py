@@ -76,6 +76,45 @@ def dashboard():
 def log_cost():
     data_file = user_data_file(session['username'])
     if request.method == 'POST':
+        batch_fields = request.form.getlist('batch_fields')
+        if batch_fields:
+            crop_type = request.form.get('crop_type', '')
+            input_type = request.form['input_type']
+            if input_type == '__custom__':
+                input_type = request.form.get('custom_input_type', '').strip()
+            quantity = request.form.get('quantity', '')
+            quantity_unit = request.form.get('quantity_unit', '')
+            herbicide_group = request.form.get('herbicide_group', '')
+            date = request.form['date']
+            rate_per_acre = float(request.form.get('cost', 0) or 0)
+            if os.path.exists(data_file):
+                with open(data_file, 'r') as f:
+                    entries = json.load(f)
+            else:
+                entries = []
+            field_acres_lookup = {}
+            for e in entries:
+                field_acres_lookup[e['field_name']] = e['acres']
+            for fname in batch_fields:
+                facres = field_acres_lookup.get(fname, '0')
+                try:
+                    total_cost = round(rate_per_acre * float(facres), 2)
+                except ValueError:
+                    total_cost = 0
+                entries.append({
+                    'field_name': fname,
+                    'acres': facres,
+                    'crop_type': crop_type,
+                    'input_type': input_type,
+                    'cost': str(total_cost),
+                    'quantity': quantity,
+                    'quantity_unit': quantity_unit,
+                    'herbicide_group': herbicide_group,
+                    'date': date
+                })
+            with open(data_file, 'w') as f:
+                json.dump(entries, f)
+            return redirect(url_for('dashboard'))
         field_name = request.form['field_name']
         if field_name == '__new__':
             field_name = request.form['new_field_name'].strip()
