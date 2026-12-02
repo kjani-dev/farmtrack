@@ -141,7 +141,7 @@ label {
     margin-bottom: 8px;
 }
 
-input:not([type="checkbox"]):not([type="radio"]), select {
+input:not([type="checkbox"]):not([type="radio"]), select, textarea {
     width: 100%;
     padding: 14px 12px;
     border: 1.5px solid var(--border);
@@ -152,6 +152,7 @@ input:not([type="checkbox"]):not([type="radio"]), select {
     background: var(--bg);
     -webkit-appearance: none;
     transition: border-color var(--transition-fast), background var(--transition-fast);
+    resize: vertical;
 }
 
 input[type="checkbox"], input[type="radio"] {
@@ -160,7 +161,7 @@ input[type="checkbox"], input[type="radio"] {
     accent-color: var(--green);
     cursor: pointer;
 }
-input:focus, select:focus {
+input:focus, select:focus, textarea:focus {
     outline: none;
     border-color: var(--amber);
     background: white;

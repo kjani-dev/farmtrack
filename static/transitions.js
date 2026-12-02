@@ -12,7 +12,7 @@ document.addEventListener('DOMContentLoaded', function() {
         link.addEventListener('click', function(e) {
             const href = link.getAttribute('href');
             if (link.target === '_blank' || href.startsWith('//')) return;
-            if (href.startsWith('/delete/')) return;
+            if (href.includes('/delete')) return;
             if (href.startsWith('/logout')) return;
             e.preventDefault();
             fadeEl.classList.add('fade-out');

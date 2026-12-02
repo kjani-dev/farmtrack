@@ -1,5 +1,6 @@
 from flask import Flask, render_template, request, redirect, url_for, Response, session
 import json
+import re
 import os
 from functools import wraps
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -106,9 +107,16 @@ def log_cost():
             entries = json.load(f)
         existing_fields = sorted(set(
             (e['field_name'], e['acres']) for e in entries
-        ), key=lambda x: x[0])
+        ), key=lambda x: (0, int(re.search(r'\d+', x[0]).group())) if re.search(r'\d+', x[0]) else (1, x[0]))
     else:
         existing_fields = []
+    hidden_file = f'{DATA_DIR}/hidden_fields_{session["username"]}.json'
+    if os.path.exists(hidden_file):
+        with open(hidden_file, 'r') as f:
+            hidden_fields = json.load(f)
+    else:
+        hidden_fields = []
+    existing_fields = [f for f in existing_fields if f[0] not in hidden_fields]
     return render_template('log_cost.html', existing_fields=existing_fields)
 
 @app.route('/view')
@@ -135,7 +143,44 @@ def view_costs():
             'herbicide_group': entry.get('herbicide_group', ''),
             'real_index': real_index
         })
-    return render_template('view_costs.html', fields=fields)
+    hidden_file = f'{DATA_DIR}/hidden_fields_{session["username"]}.json'
+    if os.path.exists(hidden_file):
+        with open(hidden_file, 'r') as f:
+            hidden_fields = json.load(f)
+    else:
+        hidden_fields = []
+    return render_template('view_costs.html', fields=fields, hidden_fields=hidden_fields)
+
+@app.route('/fields/hide', methods=['POST'])
+@login_required
+def hide_field():
+    hidden_file = f'{DATA_DIR}/hidden_fields_{session["username"]}.json'
+    field_name = request.form.get('field_name', '')
+    if os.path.exists(hidden_file):
+        with open(hidden_file, 'r') as f:
+            hidden_fields = json.load(f)
+    else:
+        hidden_fields = []
+    if field_name and field_name not in hidden_fields:
+        hidden_fields.append(field_name)
+    with open(hidden_file, 'w') as f:
+        json.dump(hidden_fields, f)
+    return redirect(url_for('view_costs'))
+
+@app.route('/fields/unhide', methods=['POST'])
+@login_required
+def unhide_field():
+    hidden_file = f'{DATA_DIR}/hidden_fields_{session["username"]}.json'
+    field_name = request.form.get('field_name', '')
+    if os.path.exists(hidden_file):
+        with open(hidden_file, 'r') as f:
+            hidden_fields = json.load(f)
+    else:
+        hidden_fields = []
+    hidden_fields = [f for f in hidden_fields if f != field_name]
+    with open(hidden_file, 'w') as f:
+        json.dump(hidden_fields, f)
+    return redirect(url_for('view_costs'))
 
 def load_grain_prices(username):
     price_file = f'{DATA_DIR}/grainprices_{username}.json'
@@ -284,7 +329,7 @@ def equipment():
                 equip_list = json.load(f)
         else:
             equip_list = []
-        entry['id'] = len(equip_list)
+        entry['id'] = max((e['id'] for e in equip_list), default=-1) + 1
         equip_list.append(entry)
         with open(data_file, 'w') as f:
             json.dump(equip_list, f)
@@ -322,6 +367,28 @@ def equipment_detail(equip_id):
     maint_records = [m for m in all_maint if m['equipment_id'] == equip_id]
 
     return render_template('equipment_detail.html', equip=equip, maint_records=maint_records)
+
+@app.route('/equipment/<int:equip_id>/delete')
+@login_required
+def delete_equipment(equip_id):
+    equip_file = f'{DATA_DIR}/equipment_{session["username"]}.json'
+    maint_file = f'{DATA_DIR}/maintenance_{session["username"]}.json'
+
+    if os.path.exists(equip_file):
+        with open(equip_file, 'r') as f:
+            equip_list = json.load(f)
+        equip_list = [e for e in equip_list if e['id'] != equip_id]
+        with open(equip_file, 'w') as f:
+            json.dump(equip_list, f)
+
+    if os.path.exists(maint_file):
+        with open(maint_file, 'r') as f:
+            all_maint = json.load(f)
+        all_maint = [m for m in all_maint if m['equipment_id'] != equip_id]
+        with open(maint_file, 'w') as f:
+            json.dump(all_maint, f)
+
+    return redirect(url_for('equipment'))
 
 @app.route('/equipment/<int:equip_id>/log', methods=['POST'])
 @login_required
@@ -393,8 +460,123 @@ def bins():
             e['moisture_safe'] = 14.5 <= m <= 15.5
         except (ValueError, TypeError):
             e['moisture_safe'] = None
-    total_bushels = sum(float(e['bushels']) for e in entries)
-    return render_template('bins.html', entries=entries, total_bushels=total_bushels)
+    capacity_file = f'{DATA_DIR}/bin_capacity_{session["username"]}.json'
+    if os.path.exists(capacity_file):
+        with open(capacity_file, 'r') as f:
+            bin_capacity = json.load(f)
+    else:
+        bin_capacity = {}
+
+    latest_by_bin = {}
+    for e in entries:
+        name = e['bin_name']
+        if name not in latest_by_bin or e['date'] >= latest_by_bin[name]['date']:
+            latest_by_bin[name] = e
+
+    bin_status = []
+    for name, e in latest_by_bin.items():
+        capacity = bin_capacity.get(name)
+        bushels = float(e['bushels'])
+        fill_pct = (bushels / capacity * 100) if capacity else None
+        bin_status.append({
+            'name': name,
+            'crop_type': e.get('crop_type', ''),
+            'bushels': bushels,
+            'capacity': capacity,
+            'fill_pct': fill_pct,
+            'date': e['date']
+        })
+    bin_status.sort(key=lambda b: b['name'])
+
+    total_bushels = sum(b['bushels'] for b in bin_status)
+    return render_template('bins.html', entries=entries, total_bushels=total_bushels, bin_status=bin_status)
+
+@app.route('/bins/set-capacity', methods=['POST'])
+@login_required
+def set_bin_capacity():
+    capacity_file = f'{DATA_DIR}/bin_capacity_{session["username"]}.json'
+    bin_name = request.form.get('bin_name', '')
+    capacity = request.form.get('capacity', '')
+    if os.path.exists(capacity_file):
+        with open(capacity_file, 'r') as f:
+            bin_capacity = json.load(f)
+    else:
+        bin_capacity = {}
+    if bin_name and capacity:
+        try:
+            bin_capacity[bin_name] = float(capacity)
+        except ValueError:
+            pass
+    with open(capacity_file, 'w') as f:
+        json.dump(bin_capacity, f)
+    return redirect(url_for('bins'))
+
+@app.route('/bins/export')
+@login_required
+def export_bins():
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    data_file = f'{DATA_DIR}/bins_{session["username"]}.json'
+    capacity_file = f'{DATA_DIR}/bin_capacity_{session["username"]}.json'
+
+    if os.path.exists(data_file):
+        with open(data_file, 'r') as f:
+            entries = json.load(f)
+    else:
+        entries = []
+
+    if os.path.exists(capacity_file):
+        with open(capacity_file, 'r') as f:
+            bin_capacity = json.load(f)
+    else:
+        bin_capacity = {}
+
+    latest_by_bin = {}
+    for e in entries:
+        name = e['bin_name']
+        if name not in latest_by_bin or e['date'] >= latest_by_bin[name]['date']:
+            latest_by_bin[name] = e
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = 'Grain Bins'
+
+    header_fill = PatternFill(start_color='2C5F2E', end_color='2C5F2E', fill_type='solid')
+    header_font_white = Font(name='Arial', bold=True, size=10, color='FFFFFF')
+
+    headers = ['Bin Name', 'Crop Type', 'Bushels', 'Capacity (bu)', '% Full', 'Moisture (%)', 'Last Checked']
+    for col, label in enumerate(headers, start=1):
+        cell = ws.cell(row=1, column=col, value=label)
+        cell.font = header_font_white
+        cell.fill = header_fill
+
+    row_num = 2
+    for name in sorted(latest_by_bin.keys()):
+        e = latest_by_bin[name]
+        capacity = bin_capacity.get(name)
+        bushels = float(e['bushels'])
+        fill_pct = round(bushels / capacity * 100, 1) if capacity else ''
+        ws.cell(row=row_num, column=1, value=name)
+        ws.cell(row=row_num, column=2, value=e.get('crop_type', ''))
+        ws.cell(row=row_num, column=3, value=bushels)
+        ws.cell(row=row_num, column=4, value=capacity if capacity else '')
+        ws.cell(row=row_num, column=5, value=fill_pct)
+        ws.cell(row=row_num, column=6, value=e.get('moisture', ''))
+        ws.cell(row=row_num, column=7, value=e.get('date', ''))
+        row_num += 1
+
+    widths = [22, 14, 12, 14, 10, 14, 14]
+    for col, w in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(col)].width = w
+
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+
+    return Response(buffer, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers={'Content-Disposition': 'attachment;filename=farmtrack_grain_bins.xlsx'})
 
 @app.route('/bins/delete/<int:index>')
 @login_required

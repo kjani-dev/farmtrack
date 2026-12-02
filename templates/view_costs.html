@@ -24,6 +24,17 @@
                     <div class="acres">{{ field_data.acres }} acres{% if field_data.crop_type %} · {{ field_data.crop_type }}{% endif %}</div>
                 </div>
             </div>
+            {% if field_name in hidden_fields %}
+            <form method="POST" action="/fields/unhide" style="margin:-8px 0 12px;">
+                <input type="hidden" name="field_name" value="{{ field_name }}">
+                <button type="submit" style="background:none;border:none;padding:0;font-size:12px;color:var(--muted);text-decoration:underline;cursor:pointer;">Hidden from new entries — tap to unhide</button>
+            </form>
+            {% else %}
+            <form method="POST" action="/fields/hide" style="margin:-8px 0 12px;">
+                <input type="hidden" name="field_name" value="{{ field_name }}">
+                <button type="submit" style="background:none;border:none;padding:0;font-size:12px;color:var(--muted);text-decoration:underline;cursor:pointer;">Hide this field from new entries</button>
+            </form>
+            {% endif %}
             <div class="entries-list">
                 {% for cost in field_data.costs %}
                 <div class="entry-row">

@@ -55,10 +55,13 @@
         <a href="/equipment/export" class="download-btn" style="display:block;text-align:center;text-decoration:none;margin-top:20px;">⬇ EXPORT AS SPREADSHEET</a>
         <p class="section-label" style="margin-top:20px;">Your Equipment</p>
         {% for equip in equip_list %}
-        <a href="/equipment/{{ equip.id }}" class="action-card" style="display:block;text-decoration:none;margin-bottom:12px;">
-            <div class="ac-label" style="text-align:left;">{{ equip.name }}</div>
-            <div class="ac-sub" style="text-align:left;">{{ equip.equipment_type }}{% if equip.model %} · {{ equip.model }}{% endif %}{% if equip.year %} · {{ equip.year }}{% endif %}</div>
-        </a>
+        <div class="action-card" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <a href="/equipment/{{ equip.id }}" style="display:block;text-decoration:none;flex:1;color:inherit;">
+                <div class="ac-label" style="text-align:left;">{{ equip.name }}</div>
+                <div class="ac-sub" style="text-align:left;">{{ equip.equipment_type }}{% if equip.model %} · {{ equip.model }}{% endif %}{% if equip.year %} · {{ equip.year }}{% endif %}</div>
+            </a>
+            <a href="/equipment/{{ equip.id }}/delete" class="action-link" style="font-size:24px;padding:14px;margin:-14px;" onclick="confirmDelete(event, this); return false;">🗑️</a>
+        </div>
         {% endfor %}
         {% else %}
         <div class="empty-card">

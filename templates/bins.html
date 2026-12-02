@@ -53,10 +53,33 @@
         </div>
 
         {% if entries %}
+        <a href="/bins/export" class="download-btn" style="display:block;text-align:center;text-decoration:none;margin-top:20px;">⬇ EXPORT AS SPREADSHEET</a>
         <div style="background:var(--green);border-radius:var(--radius-lg);padding:20px;margin-top:20px;">
             <div style="font-size:12px;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,0.75);margin-bottom:4px;">Total Bushels Stored</div>
             <div style="font-family:'Barlow Condensed',sans-serif;font-size:32px;font-weight:700;color:var(--amber-light);">{{ "{:,.0f}".format(total_bushels) }} bu</div>
         </div>
+
+        {% if bin_status %}
+        <div class="section-label" style="margin-top:20px;">Bin Status</div>
+        {% for bin in bin_status %}
+        <div class="action-card" style="margin-bottom:12px;">
+            <div class="ac-label" style="text-align:left;">{{ bin.name }}{% if bin.crop_type %} · {{ bin.crop_type }}{% endif %}</div>
+            {% if bin.capacity %}
+            <div class="ac-sub" style="text-align:left;">{{ "{:,.0f}".format(bin.bushels) }} / {{ "{:,.0f}".format(bin.capacity) }} bu · {{ "%.0f"|format(bin.fill_pct) }}% full</div>
+            <div style="background:var(--border);border-radius:6px;height:8px;margin-top:8px;overflow:hidden;">
+                <div style="background:var(--green);height:100%;width:{{ [bin.fill_pct, 100]|min }}%;"></div>
+            </div>
+            {% else %}
+            <div class="ac-sub" style="text-align:left;">{{ "{:,.0f}".format(bin.bushels) }} bu · no capacity set yet</div>
+            <form method="POST" action="/bins/set-capacity" style="margin-top:8px;display:flex;gap:8px;">
+                <input type="hidden" name="bin_name" value="{{ bin.name }}">
+                <input type="number" name="capacity" placeholder="Set total capacity (bu)" style="flex:1;" required>
+                <button type="submit" class="submit-btn" style="padding:10px 16px;width:auto;">Set</button>
+            </form>
+            {% endif %}
+        </div>
+        {% endfor %}
+        {% endif %}
 
         <div class="entries-list" style="margin-top:12px;">
             {% for entry in entries %}

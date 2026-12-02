@@ -22,7 +22,7 @@
                 </div>
                 <div class="field-group">
                     <label>Field Size (acres)</label>
-                    <input type="number" name="acres" value="{{ entry.acres }}" required>
+                    <input type="number" name="acres" id="acres_input" value="{{ entry.acres }}" required>
                 </div>
                 <div class="field-group">
                     <label>Crop Type</label>
@@ -94,8 +94,18 @@
                     </div>
                 </div>
                 <div class="field-group">
-                    <label>Cost ($)</label>
-                    <input type="number" name="cost" value="{{ entry.cost }}" required>
+                    <label>Cost</label>
+                    <div class="cost-mode-toggle">
+                        <button type="button" class="cost-mode-btn active" id="mode_total_btn" onclick="setCostMode('total')">Total $</button>
+                        <button type="button" class="cost-mode-btn" id="mode_peracre_btn" onclick="setCostMode('peracre')">$ / acre</button>
+                    </div>
+                    <div id="cost_total_wrap">
+                    <input type="number" name="cost" id="cost_input" value="{{ entry.cost }}" required>
+                    </div>
+                    <div id="cost_peracre_wrap" class="cost-subfield">
+                        <input type="number" id="cost_peracre_input" placeholder="e.g. 14.50" step="0.01" oninput="recalcFromPerAcre()">
+                        <div class="cost-computed-total" id="cost_computed_total">Total: $0.00</div>
+                    </div>
                 </div>
                 <div class="field-group">
                     <label>Date</label>
@@ -147,6 +157,45 @@
             wrap.classList.toggle('visible', select.value === '__custom_herb__');
         }
 
+        let costMode = 'total';
+
+        function setCostMode(mode) {
+            costMode = mode;
+            document.getElementById('mode_total_btn').classList.toggle('active', mode === 'total');
+            document.getElementById('mode_peracre_btn').classList.toggle('active', mode === 'peracre');
+            const costInput = document.getElementById('cost_input');
+            const peracreInput = document.getElementById('cost_peracre_input');
+            if (mode === 'peracre') {
+                document.getElementById('cost_total_wrap').style.display = 'none';
+                document.getElementById('cost_peracre_wrap').classList.add('visible');
+                costInput.required = false;
+                costInput.readOnly = true;
+                peracreInput.required = true;
+                recalcFromPerAcre();
+            } else {
+                document.getElementById('cost_total_wrap').style.display = 'block';
+                document.getElementById('cost_peracre_wrap').classList.remove('visible');
+                costInput.required = true;
+                costInput.readOnly = false;
+                peracreInput.required = false;
+            }
+        }
+
+        function recalcFromPerAcre() {
+            const acres = parseFloat(document.getElementById('acres_input').value) || 0;
+            const rate = parseFloat(document.getElementById('cost_peracre_input').value) || 0;
+            const total = acres * rate;
+            document.getElementById('cost_input').value = total ? total.toFixed(2) : '';
+            const totalLabel = document.getElementById('cost_computed_total');
+            totalLabel.textContent = acres
+                ? `Total: $${total.toFixed(2)} (${acres} ac x $${rate.toFixed(2)}/ac)`
+                : `Total: $${total.toFixed(2)} - select a field first`;
+        }
+
+        document.getElementById('acres_input').addEventListener('input', function() {
+            if (costMode === 'peracre') recalcFromPerAcre();
+        });
+
         window.addEventListener('DOMContentLoaded', () => {
             const select = document.getElementById('input_type_select');
             {% if entry.is_custom_input %}
@@ -166,6 +215,7 @@
 <script>
 document.querySelector('form').addEventListener('submit', function(e) {
     e.preventDefault();
+    if (costMode === 'peracre') recalcFromPerAcre();
     const form = e.target;
     const btn = form.querySelector('.submit-btn');
     btn.classList.add('saving');
