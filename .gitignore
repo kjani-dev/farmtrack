@@ -3,3 +3,4 @@ data_backup_*/
 *.backup*
 __pycache__/
 *.pyc
+backups/

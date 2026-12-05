@@ -1,4 +1,5 @@
-from flask import Flask, render_template, request, redirect, url_for, Response, session
+from flask import Flask, render_template, request, redirect, url_for, Response, session, send_from_directory
+from datetime import datetime
 import json
 import re
 import os
@@ -556,6 +557,33 @@ def set_bin_capacity():
     with open(capacity_file, 'w') as f:
         json.dump(bin_capacity, f)
     return redirect(url_for('bins'))
+
+BACKUP_SECRET = 'kj-ft-bkp-9284716-winnipeg'
+
+@app.route('/system/run-backup')
+def run_backup():
+    import shutil
+    if request.args.get('key', '') != BACKUP_SECRET:
+        return "Forbidden", 403
+    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+    backup_dir = f'{DATA_DIR}/../backups'
+    os.makedirs(backup_dir, exist_ok=True)
+    shutil.make_archive(f'{backup_dir}/data_backup_{timestamp}', 'zip', DATA_DIR)
+    existing = sorted(os.listdir(backup_dir))
+    while len(existing) > 14:
+        os.remove(os.path.join(backup_dir, existing.pop(0)))
+    return "Backup created", 200
+
+@app.route('/system/download-backup')
+@login_required
+def download_backup():
+    if session.get('username') != 'kunj':
+        return "Forbidden", 403
+    backup_dir = f'{DATA_DIR}/../backups'
+    if not os.path.exists(backup_dir) or not os.listdir(backup_dir):
+        return "No backups yet", 404
+    latest = sorted(os.listdir(backup_dir))[-1]
+    return send_from_directory(backup_dir, latest, as_attachment=True)
 
 @app.route('/bins/export')
 @login_required
