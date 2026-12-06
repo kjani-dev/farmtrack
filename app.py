@@ -86,6 +86,9 @@ def log_cost():
             quantity = request.form.get('quantity', '')
             quantity_unit = request.form.get('quantity_unit', '')
             herbicide_group = request.form.get('herbicide_group', '')
+            crop_year = request.form.get('crop_year', '').strip()
+            if crop_year == '__custom__':
+                crop_year = request.form.get('custom_crop_year', '').strip()
             date = request.form['date']
             rate_per_acre = float(request.form.get('cost', 0) or 0)
             if os.path.exists(data_file):
@@ -111,6 +114,7 @@ def log_cost():
                     'quantity': quantity,
                     'quantity_unit': quantity_unit,
                     'herbicide_group': herbicide_group,
+                    'crop_year': crop_year,
                     'date': date
                 })
             with open(data_file, 'w') as f:
@@ -122,6 +126,9 @@ def log_cost():
         input_type = request.form['input_type']
         if input_type == '__custom__':
             input_type = request.form.get('custom_input_type', '').strip()
+        crop_year = request.form.get('crop_year', '').strip()
+        if crop_year == '__custom__':
+            crop_year = request.form.get('custom_crop_year', '').strip()
         entry = {
             'field_name': field_name,
             'acres': request.form['acres'],
@@ -131,6 +138,7 @@ def log_cost():
             'quantity': request.form.get('quantity', ''),
             'quantity_unit': request.form.get('quantity_unit', ''),
             'herbicide_group': request.form.get('herbicide_group', ''),
+            'crop_year': crop_year,
             'date': request.form['date']
         }
         if os.path.exists(data_file):
@@ -157,7 +165,7 @@ def log_cost():
     else:
         hidden_fields = []
     existing_fields = [f for f in existing_fields if f[0] not in hidden_fields]
-    return render_template('log_cost.html', existing_fields=existing_fields)
+    return render_template('log_cost.html', existing_fields=existing_fields, current_year=datetime.now().year)
 
 @app.route('/view')
 @login_required
@@ -181,6 +189,7 @@ def view_costs():
             'date': entry['date'],
             'quantity': entry.get('quantity', ''),
             'herbicide_group': entry.get('herbicide_group', ''),
+            'crop_year': entry.get('crop_year') or entry['date'][:4],
             'real_index': real_index
         })
     hidden_file = f'{DATA_DIR}/hidden_fields_{session["username"]}.json'

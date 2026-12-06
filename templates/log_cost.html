@@ -66,6 +66,18 @@
                     </select>
                 </div>
                 <div class="field-group">
+                    <label>Crop Year</label>
+                    <select name="crop_year" id="crop_year_select" required onchange="toggleCustomYear(this)">
+                        {% for y in range(current_year - 2, current_year + 3) %}
+                        <option value="{{ y }}" {% if y == current_year %}selected{% endif %}>{{ y }}</option>
+                        {% endfor %}
+                        <option value="__custom__">Other year — specify</option>
+                    </select>
+                    <div class="new-field-input" id="custom_year_wrap">
+                        <input type="number" name="custom_crop_year" placeholder="e.g. 2019" min="2000" max="2099">
+                    </div>
+                </div>
+                <div class="field-group">
                     <label>Input Type</label>
                     <select name="input_type" id="input_type_select" required onchange="toggleQuantity(this); toggleCustomInput(this);">
                         <option value="">— Select Input Type —</option>
@@ -154,6 +166,10 @@
 
         function toggleCustomInput(select) {
             const wrap = document.getElementById('custom_input_wrap');
+            wrap.classList.toggle('visible', select.value === '__custom__');
+        }
+        function toggleCustomYear(select) {
+            const wrap = document.getElementById('custom_year_wrap');
             wrap.classList.toggle('visible', select.value === '__custom__');
         }
 
