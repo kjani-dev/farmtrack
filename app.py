@@ -693,7 +693,7 @@ def rotation():
         date = entry.get('date', '')
         if not crop or not date:
             continue
-        year = date[:4]
+        year = entry.get('crop_year') or date[:4]
         if field not in field_years:
             field_years[field] = {}
         field_years[field][year] = crop
