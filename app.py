@@ -80,12 +80,16 @@ def log_cost():
         batch_fields = request.form.getlist('batch_fields')
         if batch_fields:
             crop_type = request.form.get('crop_type', '')
+            if crop_type == '__custom__':
+                crop_type = request.form.get('custom_crop_type', '').strip()
             input_type = request.form['input_type']
             if input_type == '__custom__':
                 input_type = request.form.get('custom_input_type', '').strip()
             quantity = request.form.get('quantity', '')
             quantity_unit = request.form.get('quantity_unit', '')
             herbicide_group = request.form.get('herbicide_group', '')
+            if herbicide_group == '__custom__':
+                herbicide_group = request.form.get('custom_herbicide_group', '').strip()
             crop_year = request.form.get('crop_year', '').strip()
             if crop_year == '__custom__':
                 crop_year = request.form.get('custom_crop_year', '').strip()
@@ -129,15 +133,21 @@ def log_cost():
         crop_year = request.form.get('crop_year', '').strip()
         if crop_year == '__custom__':
             crop_year = request.form.get('custom_crop_year', '').strip()
+        crop_type = request.form.get('crop_type', '')
+        if crop_type == '__custom__':
+            crop_type = request.form.get('custom_crop_type', '').strip()
+        herbicide_group = request.form.get('herbicide_group', '')
+        if herbicide_group == '__custom__':
+            herbicide_group = request.form.get('custom_herbicide_group', '').strip()
         entry = {
             'field_name': field_name,
             'acres': request.form['acres'],
-            'crop_type': request.form.get('crop_type', ''),
+            'crop_type': crop_type,
             'input_type': input_type,
             'cost': request.form['cost'],
             'quantity': request.form.get('quantity', ''),
             'quantity_unit': request.form.get('quantity_unit', ''),
-            'herbicide_group': request.form.get('herbicide_group', ''),
+            'herbicide_group': herbicide_group,
             'crop_year': crop_year,
             'date': request.form['date']
         }
@@ -366,9 +376,12 @@ def edit_entry(index):
 def equipment():
     data_file = f'{DATA_DIR}/equipment_{session["username"]}.json'
     if request.method == 'POST':
+        equipment_type = request.form.get('equipment_type', '')
+        if equipment_type == '__custom__':
+            equipment_type = request.form.get('custom_equipment_type', '').strip()
         entry = {
             'name': request.form['name'],
-            'equipment_type': request.form.get('equipment_type', ''),
+            'equipment_type': equipment_type,
             'model': request.form.get('model', ''),
             'year': request.form.get('year', ''),
             'serial_number': request.form.get('serial_number', '')
@@ -389,6 +402,85 @@ def equipment():
     else:
         equip_list = []
     return render_template('equipment.html', equip_list=equip_list)
+
+@app.route('/equipment/<int:equip_id>/parts')
+@login_required
+def equipment_parts(equip_id):
+    equip_file = f'{DATA_DIR}/equipment_{session["username"]}.json'
+    parts_file = f'{DATA_DIR}/equipment_parts_{session["username"]}.json'
+    if os.path.exists(equip_file):
+        with open(equip_file, 'r') as f:
+            equip_list = json.load(f)
+    else:
+        equip_list = []
+    equip = next((e for e in equip_list if e['id'] == equip_id), None)
+    if not equip:
+        return redirect(url_for('equipment'))
+    if os.path.exists(parts_file):
+        with open(parts_file, 'r') as f:
+            all_parts = json.load(f)
+    else:
+        all_parts = []
+    indexed = list(enumerate(all_parts))
+    filters = [dict(p, real_index=i) for i, p in indexed if p.get('equip_id') == equip_id and p.get('category') == 'filter']
+    belts = [dict(p, real_index=i) for i, p in indexed if p.get('equip_id') == equip_id and p.get('category') == 'belt']
+    settings = [dict(p, real_index=i) for i, p in indexed if p.get('equip_id') == equip_id and p.get('category') == 'setting']
+    return render_template('equipment_parts.html', equip=equip, filters=filters, belts=belts, settings=settings)
+
+@app.route('/equipment/<int:equip_id>/parts/add', methods=['POST'])
+@login_required
+def equipment_parts_add(equip_id):
+    parts_file = f'{DATA_DIR}/equipment_parts_{session["username"]}.json'
+    if os.path.exists(parts_file):
+        with open(parts_file, 'r') as f:
+            all_parts = json.load(f)
+    else:
+        all_parts = []
+    category = request.form.get('category', '')
+    if category == 'filter':
+        entry = {
+            'equip_id': equip_id,
+            'category': 'filter',
+            'filter_type': request.form.get('filter_type', '').strip(),
+            'brand': request.form.get('brand', '').strip(),
+            'part_number': request.form.get('part_number', '').strip()
+        }
+    elif category == 'belt':
+        entry = {
+            'equip_id': equip_id,
+            'category': 'belt',
+            'belt_name': request.form.get('belt_name', '').strip(),
+            'part_number': request.form.get('belt_part_number', '').strip()
+        }
+    elif category == 'setting':
+        entry = {
+            'equip_id': equip_id,
+            'category': 'setting',
+            'crop_type': request.form.get('crop_type', '').strip(),
+            'cylinder': request.form.get('cylinder', '').strip(),
+            'fan': request.form.get('fan', '').strip(),
+            'concave': request.form.get('concave', '').strip(),
+            'sieve': request.form.get('sieve', '').strip()
+        }
+    else:
+        return redirect(url_for('equipment_parts', equip_id=equip_id))
+    all_parts.append(entry)
+    with open(parts_file, 'w') as f:
+        json.dump(all_parts, f)
+    return redirect(url_for('equipment_parts', equip_id=equip_id))
+
+@app.route('/equipment/<int:equip_id>/parts/delete/<int:index>')
+@login_required
+def equipment_parts_delete(equip_id, index):
+    parts_file = f'{DATA_DIR}/equipment_parts_{session["username"]}.json'
+    if os.path.exists(parts_file):
+        with open(parts_file, 'r') as f:
+            all_parts = json.load(f)
+        if 0 <= index < len(all_parts):
+            all_parts.pop(index)
+        with open(parts_file, 'w') as f:
+            json.dump(all_parts, f)
+    return redirect(url_for('equipment_parts', equip_id=equip_id))
 
 @app.route('/equipment/<int:equip_id>')
 @login_required
@@ -488,12 +580,16 @@ def delete_maintenance(equip_id, index):
 def bins():
     data_file = f'{DATA_DIR}/bins_{session["username"]}.json'
     if request.method == 'POST':
+        crop_type = request.form.get('crop_type', '')
+        if crop_type == '__custom_bin_crop__':
+            crop_type = request.form.get('custom_bin_crop', '').strip()
         entry = {
             'bin_name': request.form['bin_name'],
-            'crop_type': request.form.get('crop_type', ''),
+            'crop_type': crop_type,
             'bushels': request.form['bushels'],
             'moisture': request.form.get('moisture', ''),
-            'date': request.form['date']
+            'date': request.form['date'],
+            'notes': request.form.get('notes', '').strip()
         }
         if os.path.exists(data_file):
             with open(data_file, 'r') as f:
@@ -503,6 +599,17 @@ def bins():
         entries.append(entry)
         with open(data_file, 'w') as f:
             json.dump(entries, f)
+        capacity_val = request.form.get('capacity', '').strip()
+        if capacity_val:
+            capacity_file = f'{DATA_DIR}/bin_capacity_{session["username"]}.json'
+            if os.path.exists(capacity_file):
+                with open(capacity_file, 'r') as f:
+                    bin_capacity = json.load(f)
+            else:
+                bin_capacity = {}
+            bin_capacity[entry['bin_name']] = float(capacity_val)
+            with open(capacity_file, 'w') as f:
+                json.dump(bin_capacity, f)
         return redirect(url_for('bins'))
     if os.path.exists(data_file):
         with open(data_file, 'r') as f:
@@ -542,7 +649,10 @@ def bins():
             'fill_pct': fill_pct,
             'date': e['date']
         })
-    bin_status.sort(key=lambda b: b['name'])
+    def _bin_sort_key(s):
+        import re
+        return [int(t) if t.isdigit() else t.lower() for t in re.split(r'(\d+)', s)]
+    bin_status.sort(key=lambda b: _bin_sort_key(b['name']))
 
     total_bushels = sum(b['bushels'] for b in bin_status)
     return render_template('bins.html', entries=entries, total_bushels=total_bushels, bin_status=bin_status)

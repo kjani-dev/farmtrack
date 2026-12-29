@@ -52,7 +52,7 @@
                 </div>
                 <div class="field-group">
                     <label>Crop Type</label>
-                    <select name="crop_type" id="crop_type_select">
+                    <select name="crop_type" id="crop_type_select" onchange="toggleCustomCropType(this)">
                         <option value="">— Select Crop —</option>
                         <option>Wheat</option>
                         <option>Canola</option>
@@ -62,8 +62,11 @@
                         <option>Oats</option>
                         <option>Flax</option>
                         <option>Sunflowers</option>
-                        <option>Other</option>
+                        <option value="__custom__">Other — specify</option>
                     </select>
+        <div class="new-field-input" id="custom_crop_type_wrap" style="display:none;">
+            <input type="text" name="custom_crop_type" placeholder="Enter custom crop type">
+        </div>
                 </div>
                 <div class="field-group">
                     <label>Crop Year</label>
@@ -111,7 +114,7 @@
                 </div>
                 <div class="field-group collapsible" id="herbicide_group_wrap">
                     <label>Herbicide Group</label>
-                    <select name="herbicide_group" id="herbicide_group_select">
+                    <select name="herbicide_group" id="herbicide_group_select" onchange="toggleCustomHerbicideGroup(this)">
                         <option value="">— Select Group —</option>
                         <option>Group 1</option>
                         <option>Group 2</option>
@@ -122,8 +125,11 @@
                         <option>Group 14</option>
                         <option>Group 15</option>
                         <option>Group 27</option>
-                        <option>Other</option>
+                        <option value="__custom__">Other — specify</option>
                     </select>
+        <div class="new-field-input" id="custom_herbicide_group_wrap" style="display:none;">
+            <input type="text" name="custom_herbicide_group" placeholder="Enter custom herbicide group">
+        </div>
                 </div>
                 <div class="field-group">
                     <label>Cost</label>
@@ -162,7 +168,13 @@
         </a>
     </nav>
     <script>
-        const FERTILIZERS = ['46-0-0 (Urea — Nitrogen)', '82-0-0 (NH3 — Nitrogen)', '28-0-0 (Liquid — Nitrogen)', '11-52-0 (MAP — Phosphate)', '0-0-60 (Potash)', '20.5-0-0-24 (Sulphur)', 'MES S15 (13-33-0-15)'];
+        function toggleCustomCropType(sel) {
+    document.getElementById('custom_crop_type_wrap').style.display = (sel.value === '__custom__') ? 'block' : 'none';
+}
+function toggleCustomHerbicideGroup(sel) {
+    document.getElementById('custom_herbicide_group_wrap').style.display = (sel.value === '__custom__') ? 'block' : 'none';
+}
+const FERTILIZERS = ['46-0-0 (Urea — Nitrogen)', '82-0-0 (NH3 — Nitrogen)', '28-0-0 (Liquid — Nitrogen)', '11-52-0 (MAP — Phosphate)', '0-0-60 (Potash)', '20.5-0-0-24 (Sulphur)', 'MES S15 (13-33-0-15)'];
 
         function toggleCustomInput(select) {
             const wrap = document.getElementById('custom_input_wrap');

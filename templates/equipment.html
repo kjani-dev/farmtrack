@@ -23,7 +23,7 @@
                 </div>
                 <div class="field-group">
                     <label>Type</label>
-                    <select name="equipment_type">
+                    <select name="equipment_type" id="equipment_type_select" onchange="toggleCustomEquipmentType(this)">
                         <option value="">— Select Type —</option>
                         <option>Tractor</option>
                         <option>Combine</option>
@@ -32,8 +32,11 @@
                         <option>Grain Cart</option>
                         <option>Truck</option>
                         <option>Header</option>
-                        <option>Other</option>
+                        <option value="__custom__">Other — specify</option>
                     </select>
+    <div class="new-field-input" id="custom_equipment_type_wrap" style="display:none;">
+        <input type="text" name="custom_equipment_type" placeholder="Enter custom equipment type">
+    </div>
                 </div>
                 <div class="field-group">
                     <label>Model</label>
@@ -97,5 +100,10 @@ document.querySelector('form').addEventListener('submit', function(e) {
 });
 </script>
 </div>
+<script>
+function toggleCustomEquipmentType(sel) {
+    document.getElementById('custom_equipment_type_wrap').style.display = (sel.value === '__custom__') ? 'block' : 'none';
+}
+</script>
 </body>
 </html>

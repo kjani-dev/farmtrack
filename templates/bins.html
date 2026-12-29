@@ -22,8 +22,12 @@
                     <input type="text" name="bin_name" placeholder="e.g. North Bin 1" required>
                 </div>
                 <div class="field-group">
+                    <label>Total Capacity (bushels)</label>
+                    <input type="number" name="capacity" placeholder="Leave blank to keep existing capacity">
+                </div>
+                <div class="field-group">
                     <label>Crop Type</label>
-                    <select name="crop_type">
+                    <select name="crop_type" onchange="toggleCustomBinCrop(this.value)">
                         <option value="">— Select Crop —</option>
                         <option>Wheat</option>
                         <option>Canola</option>
@@ -33,8 +37,15 @@
                         <option>Oats</option>
                         <option>Flax</option>
                         <option>Sunflowers</option>
-                        <option>Other</option>
+                        <option>Peas</option>
+                        <option>Rye</option>
+                        <option>Empty</option>
+                        <option value="__custom_bin_crop__">Other — specify</option>
                     </select>
+                </div>
+                <div class="field-group" id="custom_bin_crop_wrap" style="display:none;">
+                    <label>Specify Crop / Contents</label>
+                    <input type="text" name="custom_bin_crop" placeholder="e.g. Fertilizer">
                 </div>
                 <div class="field-group">
                     <label>Quantity (bushels)</label>
@@ -43,6 +54,10 @@
                 <div class="field-group">
                     <label>Moisture (%)</label>
                     <input type="number" name="moisture" placeholder="e.g. 14.8" step="0.1">
+                </div>
+                <div class="field-group">
+                    <label>Notes</label>
+                    <textarea name="notes" placeholder="Grade, dockage, or any other quick notes" rows="2"></textarea>
                 </div>
                 <div class="field-group">
                     <label>Date Checked</label>
@@ -81,6 +96,7 @@
         {% endfor %}
         {% endif %}
 
+        <div class="section-label" style="margin-top:20px;">Entry History</div>
         <div class="entries-list" style="margin-top:12px;">
             {% for entry in entries %}
             <div class="entry-row">
@@ -97,6 +113,9 @@
                             {% endif %}
                         {% endif %}
                     </div>
+                    {% if entry.notes %}
+                    <div class="entry-date" style="font-style:italic;">{{ entry.notes }}</div>
+                    {% endif %}
                 </div>
                 <div class="entry-actions">
                     <a href="/bins/delete/{{ entry.real_index }}" class="action-link" onclick="confirmDelete(event, this); return false;">🗑️</a>
@@ -127,6 +146,9 @@
     </nav>
     <script src="/static/transitions.js"></script>
 <script>
+function toggleCustomBinCrop(val) {
+    document.getElementById('custom_bin_crop_wrap').style.display = (val === '__custom_bin_crop__') ? 'block' : 'none';
+}
 document.querySelector('form').addEventListener('submit', function(e) {
     e.preventDefault();
     const form = e.target;

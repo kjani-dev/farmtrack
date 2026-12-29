@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FarmTrack - {{ equip.name }} Parts</title>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css?v=2">
+</head>
+<body>
+<div id="page-fade" style="opacity:0;">
+    <div class="top-bar">
+        <a href="/equipment/{{ equip.id }}" class="back-btn">&larr;</a>
+        <h1>{{ equip.name }} - Parts</h1>
+    </div>
+    <div class="content">
+        <div class="card" style="padding:16px;margin-bottom:16px;">
+            <div style="font-size:13px;color:var(--muted);">
+                {{ equip.equipment_type }}{% if equip.model %} - {{ equip.model }}{% endif %}{% if equip.year %} - {{ equip.year }}{% endif %}
+            </div>
+        </div>
+
+        <p class="section-label">Filters</p>
+        <div class="form-card">
+            <form method="POST" action="/equipment/{{ equip.id }}/parts/add" class="parts-form">
+                <input type="hidden" name="category" value="filter">
+                <div class="field-group">
+                    <label>Filter Type</label>
+                    <input type="text" name="filter_type" placeholder="e.g. Engine Oil Filter" required>
+                </div>
+                <div class="field-group">
+                    <label>Brand</label>
+                    <input type="text" name="brand" placeholder="e.g. Fleetguard">
+                </div>
+                <div class="field-group">
+                    <label>Part Number</label>
+                    <input type="text" name="part_number" placeholder="e.g. LF14000NN" required>
+                </div>
+                <button type="submit" class="submit-btn">ADD FILTER</button>
+            </form>
+        </div>
+        {% if filters %}
+        <div class="entries-list" style="margin-bottom:20px;">
+            {% for f in filters %}
+            <div class="entry-row">
+                <div class="entry-info">
+                    <div class="entry-type">{{ f.filter_type }}</div>
+                    <div class="entry-date">{% if f.brand %}{{ f.brand }} - {% endif %}#{{ f.part_number }}</div>
+                </div>
+                <div class="entry-actions">
+                    <a href="/equipment/{{ equip.id }}/parts/delete/{{ f.real_index }}" class="action-link" onclick="confirmDelete(event, this); return false;">🗑️</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-card" style="margin-bottom:20px;">
+            <p>No filters saved yet.</p>
+        </div>
+        {% endif %}
+
+        <p class="section-label">Belts</p>
+        <div class="form-card">
+            <form method="POST" action="/equipment/{{ equip.id }}/parts/add" class="parts-form">
+                <input type="hidden" name="category" value="belt">
+                <div class="field-group">
+                    <label>Belt Name / Position</label>
+                    <input type="text" name="belt_name" placeholder="e.g. Rock Beater Drive" required>
+                </div>
+                <div class="field-group">
+                    <label>Part Number</label>
+                    <input type="text" name="belt_part_number" placeholder="e.g. 3L-450" required>
+                </div>
+                <button type="submit" class="submit-btn">ADD BELT</button>
+            </form>
+        </div>
+        {% if belts %}
+        <div class="entries-list" style="margin-bottom:20px;">
+            {% for b in belts %}
+            <div class="entry-row">
+                <div class="entry-info">
+                    <div class="entry-type">{{ b.belt_name }}</div>
+                    <div class="entry-date">#{{ b.part_number }}</div>
+                </div>
+                <div class="entry-actions">
+                    <a href="/equipment/{{ equip.id }}/parts/delete/{{ b.real_index }}" class="action-link" onclick="confirmDelete(event, this); return false;">🗑️</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-card" style="margin-bottom:20px;">
+            <p>No belts saved yet.</p>
+        </div>
+        {% endif %}
+
+        {% if equip.equipment_type == 'Combine' %}
+        <p class="section-label">Combine Settings by Crop</p>
+        <div class="form-card">
+            <form method="POST" action="/equipment/{{ equip.id }}/parts/add" class="parts-form">
+                <input type="hidden" name="category" value="setting">
+                <div class="field-group">
+                    <label>Crop Type</label>
+                    <input type="text" name="crop_type" placeholder="e.g. Canola" required>
+                </div>
+                <div class="field-group">
+                    <label>Cylinder</label>
+                    <input type="text" name="cylinder" placeholder="e.g. 650 RPM">
+                </div>
+                <div class="field-group">
+                    <label>Fan</label>
+                    <input type="text" name="fan" placeholder="e.g. 900 RPM">
+                </div>
+                <div class="field-group">
+                    <label>Concave</label>
+                    <input type="text" name="concave" placeholder="e.g. 8mm">
+                </div>
+                <div class="field-group">
+                    <label>Sieve</label>
+                    <input type="text" name="sieve" placeholder="e.g. 10mm">
+                </div>
+                <button type="submit" class="submit-btn">ADD SETTING</button>
+            </form>
+        </div>
+        {% if settings %}
+        <div class="entries-list">
+            {% for s in settings %}
+            <div class="entry-row">
+                <div class="entry-info">
+                    <div class="entry-type">{{ s.crop_type }}</div>
+                    <div class="entry-date">Cyl {{ s.cylinder }} - Fan {{ s.fan }} - Concave {{ s.concave }} - Sieve {{ s.sieve }}</div>
+                </div>
+                <div class="entry-actions">
+                    <a href="/equipment/{{ equip.id }}/parts/delete/{{ s.real_index }}" class="action-link" onclick="confirmDelete(event, this); return false;">🗑️</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-card">
+            <p>No crop settings saved yet.</p>
+        </div>
+        {% endif %}
+        {% endif %}
+    </div>
+    <nav class="bottom-nav">
+        <a href="/" class="nav-item">Home</a>
+        <a href="/log" class="nav-item">Log</a>
+        <a href="/view" class="nav-item">Fields</a>
+        <a href="/summary" class="nav-item">Summary</a>
+    </nav>
+    <script src="/static/transitions.js"></script>
+<script>
+document.querySelectorAll('form.parts-form').forEach(function(form) {
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const btn = form.querySelector('.submit-btn');
+        btn.classList.add('saving');
+        btn.textContent = 'SAVING...';
+        showConfirmCard('save', 'Saved', null, 900);
+        setTimeout(function() { form.submit(); }, 950);
+    });
+});
+</script>
+</div>
+</body>
+</html>
