@@ -16,7 +16,7 @@
     <div class="content">
         <div class="form-card">
             <p style="font-size:13px;color:var(--muted);margin-bottom:16px;">Choose which columns to include in your spreadsheet — customize it to match how you already track things.</p>
-            <form method="POST" action="/equipment/export">
+            <form method="POST" action="/equipment/export" enctype="multipart/form-data">
                 <div class="field-group">
                     <label style="display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0;">
                         <input type="checkbox" name="columns" value="date" checked style="width:auto;">
@@ -40,6 +40,21 @@
                         <input type="checkbox" name="columns" value="notes" checked style="width:auto;">
                         Notes (part #, filter #, etc.)
                     </label>
+                </div>
+                <div class="field-group" style="margin-top:10px;">
+                    <label style="display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0;">
+                        <input type="radio" name="mode" value="new" checked onchange="document.getElementById('equip-upload-section').style.display='none'" style="width:auto;">
+                        Download a new file
+                    </label>
+                </div>
+                <div class="field-group">
+                    <label style="display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0;">
+                        <input type="radio" name="mode" value="update" onchange="document.getElementById('equip-upload-section').style.display='block'" style="width:auto;">
+                        Add to an existing file
+                    </label>
+                </div>
+                <div id="equip-upload-section" style="display:none;margin-top:10px;">
+                    <input type="file" name="existing_file" accept=".xlsx">
                 </div>
                 <button type="submit" class="submit-btn">⬇ DOWNLOAD SPREADSHEET</button>
             </form>

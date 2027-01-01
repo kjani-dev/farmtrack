@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FarmTrack - Export Grain Bins</title>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css?v=2">
+</head>
+<body>
+<div id="page-fade" style="opacity:0;">
+    <div class="top-bar">
+        <a href="/bins" class="back-btn">←</a>
+        <h1>EXPORT GRAIN BINS</h1>
+    </div>
+    <div class="content">
+        <div class="form-card">
+            <form method="POST" action="/bins/export" enctype="multipart/form-data">
+                <div class="field-group">
+                    <label style="display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0;">
+                        <input type="radio" name="mode" value="new" checked onchange="document.getElementById('upload-section').style.display='none'" style="width:auto;">
+                        Download a new file
+                    </label>
+                </div>
+                <div class="field-group">
+                    <label style="display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0;">
+                        <input type="radio" name="mode" value="update" onchange="document.getElementById('upload-section').style.display='block'" style="width:auto;">
+                        Add to an existing file
+                    </label>
+                </div>
+                <div id="upload-section" style="display:none;margin-top:10px;">
+                    <input type="file" name="existing_file" accept=".xlsx">
+                </div>
+                <button type="submit" class="submit-btn" style="margin-top:14px;">⬇ EXPORT</button>
+            </form>
+        </div>
+    </div>
+    <nav class="bottom-nav">
+        <a href="/" class="nav-item"><span class="nav-icon">🏠</span>Home</a>
+        <a href="/log" class="nav-item"><span class="nav-icon">＋</span>Log</a>
+        <a href="/view" class="nav-item"><span class="nav-icon">📋</span>Fields</a>
+        <a href="/summary" class="nav-item"><span class="nav-icon">📊</span>Summary</a>
+    </nav>
+    <script src="/static/transitions.js"></script>
+</div>
+</body>
+</html>

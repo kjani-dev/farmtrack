@@ -704,70 +704,87 @@ def download_backup():
     latest = sorted(os.listdir(backup_dir))[-1]
     return send_from_directory(backup_dir, latest, as_attachment=True)
 
-@app.route('/bins/export')
+@app.route('/bins/export', methods=['GET', 'POST'])
 @login_required
 def export_bins():
     import openpyxl
-    from openpyxl.styles import Font, PatternFill
+    from openpyxl.styles import Font, PatternFill, Border, Side
     from openpyxl.utils import get_column_letter
-
+    if request.method == 'GET':
+        return render_template('export_bins_options.html')
     data_file = f'{DATA_DIR}/bins_{session["username"]}.json'
     capacity_file = f'{DATA_DIR}/bin_capacity_{session["username"]}.json'
-
     if os.path.exists(data_file):
         with open(data_file, 'r') as f:
             entries = json.load(f)
     else:
         entries = []
-
     if os.path.exists(capacity_file):
         with open(capacity_file, 'r') as f:
             bin_capacity = json.load(f)
     else:
         bin_capacity = {}
-
     latest_by_bin = {}
     for e in entries:
         name = e['bin_name']
         if name not in latest_by_bin or e['date'] >= latest_by_bin[name]['date']:
             latest_by_bin[name] = e
-
-    wb = openpyxl.Workbook()
-    ws = wb.active
-    ws.title = 'Grain Bins'
-
     header_fill = PatternFill(start_color='2C5F2E', end_color='2C5F2E', fill_type='solid')
     header_font_white = Font(name='Arial', bold=True, size=10, color='FFFFFF')
-
+    thin = Side(style='thin', color='CCCCCC')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
     headers = ['Bin Name', 'Crop Type', 'Bushels', 'Capacity (bu)', '% Full', 'Moisture (%)', 'Last Checked']
-    for col, label in enumerate(headers, start=1):
-        cell = ws.cell(row=1, column=col, value=label)
-        cell.font = header_font_white
-        cell.fill = header_fill
-
-    row_num = 2
+    mode = request.form.get('mode', 'new')
+    uploaded = request.files.get('existing_file')
+    if mode == 'update' and uploaded and uploaded.filename:
+        wb = openpyxl.load_workbook(uploaded)
+        if 'Grain Bins' in wb.sheetnames:
+            ws = wb['Grain Bins']
+        else:
+            ws = wb.create_sheet('Grain Bins')
+            for col, label in enumerate(headers, start=1):
+                cell = ws.cell(row=1, column=col, value=label)
+                cell.font = header_font_white
+                cell.fill = header_fill
+                cell.border = border
+        existing_rows = {}
+        for r in range(2, ws.max_row + 1):
+            name_cell = ws.cell(row=r, column=1).value
+            if name_cell:
+                existing_rows[name_cell] = r
+        next_row = ws.max_row + 1
+    else:
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = 'Grain Bins'
+        for col, label in enumerate(headers, start=1):
+            cell = ws.cell(row=1, column=col, value=label)
+            cell.font = header_font_white
+            cell.fill = header_fill
+            cell.border = border
+        existing_rows = {}
+        next_row = 2
     for name in sorted(latest_by_bin.keys()):
         e = latest_by_bin[name]
         capacity = bin_capacity.get(name)
         bushels = float(e['bushels'])
         fill_pct = round(bushels / capacity * 100, 1) if capacity else ''
-        ws.cell(row=row_num, column=1, value=name)
-        ws.cell(row=row_num, column=2, value=e.get('crop_type', ''))
-        ws.cell(row=row_num, column=3, value=bushels)
-        ws.cell(row=row_num, column=4, value=capacity if capacity else '')
-        ws.cell(row=row_num, column=5, value=fill_pct)
-        ws.cell(row=row_num, column=6, value=e.get('moisture', ''))
-        ws.cell(row=row_num, column=7, value=e.get('date', ''))
-        row_num += 1
-
+        if name in existing_rows:
+            row_num = existing_rows[name]
+        else:
+            row_num = next_row
+            next_row += 1
+        values = [name, e.get('crop_type', ''), bushels, capacity if capacity else '', fill_pct, e.get('moisture', ''), e.get('date', '')]
+        for col, val in enumerate(values, start=1):
+            cell = ws.cell(row=row_num, column=col, value=val)
+            cell.border = border
     widths = [22, 14, 12, 14, 10, 14, 14]
     for col, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(col)].width = w
-
+    ws.freeze_panes = 'A2'
     buffer = io.BytesIO()
     wb.save(buffer)
     buffer.seek(0)
-
     return Response(buffer, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         headers={'Content-Disposition': 'attachment;filename=farmtrack_grain_bins.xlsx'})
 
@@ -930,11 +947,10 @@ def download_pdf():
 @login_required
 def export_equipment():
     import openpyxl
-    from openpyxl.styles import Font, PatternFill
-
+    from openpyxl.styles import Font, PatternFill, Border, Side
+    from openpyxl.utils import get_column_letter
     equip_file = f'{DATA_DIR}/equipment_{session["username"]}.json'
     maint_file = f'{DATA_DIR}/maintenance_{session["username"]}.json'
-
     if os.path.exists(equip_file):
         with open(equip_file, 'r') as f:
             equip_list = json.load(f)
@@ -945,30 +961,59 @@ def export_equipment():
             all_maint = json.load(f)
     else:
         all_maint = []
-
     if request.method == 'GET':
         return render_template('export_options.html', equip_list=equip_list)
-
     selected_columns = request.form.getlist('columns')
     if not selected_columns:
         selected_columns = ['date', 'service_type', 'hours', 'notes']
-
     column_labels = {'date': 'Date', 'service_type': 'Service Type', 'hours': 'Hours', 'notes': 'Notes'}
-
+    label_to_key = {v: k for k, v in column_labels.items()}
+    mode = request.form.get('mode', 'new')
+    uploaded = request.files.get('existing_file')
+    src_wb = None
+    if mode == 'update' and uploaded and uploaded.filename:
+        src_wb = openpyxl.load_workbook(uploaded)
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
-
     header_fill = PatternFill(start_color='2C5F2E', end_color='2C5F2E', fill_type='solid')
     header_font_white = Font(name='Arial', bold=True, size=10, color='FFFFFF')
-
+    thin = Side(style='thin', color='CCCCCC')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
     if not equip_list:
         ws = wb.create_sheet('No Equipment')
         ws['A1'] = 'No equipment logged yet in FarmTrack.'
     else:
         for equip in equip_list:
             sheet_name = equip['name'][:31] if equip['name'] else f"Equipment {equip['id']}"
+            existing_records = []
+            if src_wb and sheet_name in src_wb.sheetnames:
+                old_ws = src_wb[sheet_name]
+                headers_found = {}
+                for col in range(1, old_ws.max_column + 1):
+                    label = old_ws.cell(row=6, column=col).value
+                    if label:
+                        headers_found[col] = label
+                for r in range(7, old_ws.max_row + 1):
+                    row_vals = {}
+                    has_data = False
+                    for col, label in headers_found.items():
+                        key = label_to_key.get(label)
+                        if key:
+                            val = old_ws.cell(row=r, column=col).value
+                            row_vals[key] = val
+                            if val:
+                                has_data = True
+                    if has_data:
+                        existing_records.append(row_vals)
+            new_records = [m for m in all_maint if m['equipment_id'] == equip['id']]
+            existing_sig = {(str(r.get('date', '')), str(r.get('service_type', ''))) for r in existing_records}
+            for m in new_records:
+                sig = (str(m.get('date', '')), str(m.get('service_type', '')))
+                if sig not in existing_sig:
+                    existing_records.append(m)
+                    existing_sig.add(sig)
+            existing_records.sort(key=lambda x: str(x.get('date', '')))
             ws = wb.create_sheet(sheet_name)
-
             ws['A1'] = 'Model'
             ws['B1'] = equip.get('model', '')
             ws['A2'] = 'Type'
@@ -979,32 +1024,148 @@ def export_equipment():
             ws['B4'] = equip.get('serial_number', '')
             for r in range(1, 5):
                 ws.cell(row=r, column=1).font = Font(name='Arial', bold=True, size=10)
-
             for col, key in enumerate(selected_columns, start=1):
                 cell = ws.cell(row=6, column=col, value=column_labels.get(key, key))
                 cell.font = header_font_white
                 cell.fill = header_fill
+                cell.border = border
+            row_num = 7
+            for rec in existing_records:
+                for col, key in enumerate(selected_columns, start=1):
+                    cell = ws.cell(row=row_num, column=col, value=rec.get(key, ''))
+                    cell.border = border
+                row_num += 1
+            widths = {'date': 14, 'service_type': 22, 'hours': 10, 'notes': 30}
+            for col, key in enumerate(selected_columns, start=1):
+                ws.column_dimensions[get_column_letter(col)].width = widths.get(key, 16)
+            ws.freeze_panes = 'A7'
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    return Response(buffer, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers={'Content-Disposition': 'attachment;filename=farmtrack_equipment_maintenance.xlsx'})
 
+
+@app.route('/export/all', methods=['GET', 'POST'])
+@login_required
+def export_all():
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill, Border, Side
+    from openpyxl.utils import get_column_letter
+    if request.method == 'GET':
+        return render_template('export_all_options.html')
+    categories = request.form.getlist('categories')
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    header_fill = PatternFill(start_color='2C5F2E', end_color='2C5F2E', fill_type='solid')
+    header_font_white = Font(name='Arial', bold=True, size=10, color='FFFFFF')
+    thin = Side(style='thin', color='CCCCCC')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    if 'bins' in categories:
+        data_file = f'{DATA_DIR}/bins_{session["username"]}.json'
+        capacity_file = f'{DATA_DIR}/bin_capacity_{session["username"]}.json'
+        if os.path.exists(data_file):
+            with open(data_file, 'r') as f:
+                entries = json.load(f)
+        else:
+            entries = []
+        if os.path.exists(capacity_file):
+            with open(capacity_file, 'r') as f:
+                bin_capacity = json.load(f)
+        else:
+            bin_capacity = {}
+        latest_by_bin = {}
+        for e in entries:
+            name = e['bin_name']
+            if name not in latest_by_bin or e['date'] >= latest_by_bin[name]['date']:
+                latest_by_bin[name] = e
+        ws = wb.create_sheet('Grain Bins')
+        headers = ['Bin Name', 'Crop Type', 'Bushels', 'Capacity (bu)', '% Full', 'Moisture (%)', 'Last Checked']
+        for col, label in enumerate(headers, start=1):
+            cell = ws.cell(row=1, column=col, value=label)
+            cell.font = header_font_white
+            cell.fill = header_fill
+            cell.border = border
+        row_num = 2
+        for name in sorted(latest_by_bin.keys()):
+            e = latest_by_bin[name]
+            capacity = bin_capacity.get(name)
+            bushels = float(e['bushels'])
+            fill_pct = round(bushels / capacity * 100, 1) if capacity else ''
+            values = [name, e.get('crop_type', ''), bushels, capacity if capacity else '', fill_pct, e.get('moisture', ''), e.get('date', '')]
+            for col, val in enumerate(values, start=1):
+                cell = ws.cell(row=row_num, column=col, value=val)
+                cell.border = border
+            row_num += 1
+        widths = [22, 14, 12, 14, 10, 14, 14]
+        for col, w in enumerate(widths, start=1):
+            ws.column_dimensions[get_column_letter(col)].width = w
+        ws.freeze_panes = 'A2'
+
+    if 'equipment' in categories:
+        equip_file = f'{DATA_DIR}/equipment_{session["username"]}.json'
+        maint_file = f'{DATA_DIR}/maintenance_{session["username"]}.json'
+        if os.path.exists(equip_file):
+            with open(equip_file, 'r') as f:
+                equip_list = json.load(f)
+        else:
+            equip_list = []
+        if os.path.exists(maint_file):
+            with open(maint_file, 'r') as f:
+                all_maint = json.load(f)
+        else:
+            all_maint = []
+        column_labels = {'date': 'Date', 'service_type': 'Service Type', 'hours': 'Hours', 'notes': 'Notes'}
+        selected_columns = ['date', 'service_type', 'hours', 'notes']
+        used_names = set()
+        for equip in equip_list:
+            base_name = equip['name'][:31] if equip['name'] else f"Equipment {equip['id']}"
+            sheet_name = base_name
+            n = 2
+            while sheet_name in used_names:
+                suffix = f" ({n})"
+                sheet_name = base_name[:31 - len(suffix)] + suffix
+                n += 1
+            used_names.add(sheet_name)
+            ws = wb.create_sheet(sheet_name)
+            ws['A1'] = 'Model'
+            ws['B1'] = equip.get('model', '')
+            ws['A2'] = 'Type'
+            ws['B2'] = equip.get('equipment_type', '')
+            ws['A3'] = 'Year'
+            ws['B3'] = equip.get('year', '')
+            ws['A4'] = 'Serial #'
+            ws['B4'] = equip.get('serial_number', '')
+            for r in range(1, 5):
+                ws.cell(row=r, column=1).font = Font(name='Arial', bold=True, size=10)
+            for col, key in enumerate(selected_columns, start=1):
+                cell = ws.cell(row=6, column=col, value=column_labels.get(key, key))
+                cell.font = header_font_white
+                cell.fill = header_fill
+                cell.border = border
             records = [m for m in all_maint if m['equipment_id'] == equip['id']]
-            records.sort(key=lambda x: x.get('date', ''))
-
+            records.sort(key=lambda x: str(x.get('date', '')))
             row_num = 7
             for m in records:
                 for col, key in enumerate(selected_columns, start=1):
-                    ws.cell(row=row_num, column=col, value=m.get(key, ''))
+                    cell = ws.cell(row=row_num, column=col, value=m.get(key, ''))
+                    cell.border = border
                 row_num += 1
-
             widths = {'date': 14, 'service_type': 22, 'hours': 10, 'notes': 30}
-            from openpyxl.utils import get_column_letter
             for col, key in enumerate(selected_columns, start=1):
                 ws.column_dimensions[get_column_letter(col)].width = widths.get(key, 16)
+            ws.freeze_panes = 'A7'
+
+    if len(wb.sheetnames) == 0:
+        ws = wb.create_sheet('Nothing Selected')
+        ws['A1'] = 'No categories were selected.'
 
     buffer = io.BytesIO()
     wb.save(buffer)
     buffer.seek(0)
-
     return Response(buffer, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        headers={'Content-Disposition': 'attachment;filename=farmtrack_equipment_maintenance.xlsx'})
+        headers={'Content-Disposition': 'attachment;filename=farmtrack_export_all.xlsx'})
 
 if __name__ == '__main__':
     app.run(debug=True)
